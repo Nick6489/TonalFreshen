@@ -5,21 +5,36 @@ param([string]$output)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $release = "$root\target\release"
-$pack = "$release\freshen-pack.exe"
+$demo = "$root\crates\demo"
+$name = 'Freshen Demo'
 
-& $pack "$root\crates\demo\product.toml" $output
-if ($LASTEXITCODE) { throw 'Version 1.0.0 could not be built' }
-
-$demo = New-Item -ItemType Directory -Force "$output\demo-1.1.0"
-Copy-Item "$root\crates\demo\product.toml", "$root\crates\demo\presets", "$root\crates\demo\scripts" $demo -Recurse -Force
-Rename-Item "$demo\presets\Two.vstpreset" 'Three.vstpreset'
-Add-Content "$demo\scripts\Freshen Demo Editor.jss" '; newer'
-foreach ($file in 'freshen_demo.dll', 'freshen-demo-editor.exe') {
-    Copy-Item "$release\$file" $demo
-    # more bytes at the end do no harm
-    Add-Content "$demo\$file" 'newer'
+foreach ($version in '1.0.0', '1.1.0') {
+    $env:FRESHEN_DEMO_VERSION = $version
+    cargo build --release --locked --quiet --manifest-path "$root\Cargo.toml" -p freshen-demo
+    if ($LASTEXITCODE) { throw "The demo $version could not be built" }
+    $dist = "$output\dist-$version"
+    $bundle = "$dist\VST3\$name.vst3\Contents\x86_64-win"
+    New-Item -ItemType Directory -Force $bundle, "$dist\CLAP", "$dist\JAWS", "$dist\presets" | Out-Null
+    Copy-Item "$release\freshen_demo.dll" "$bundle\$name.vst3"
+    Copy-Item "$release\freshen_demo.dll" "$dist\CLAP\$name.clap"
+    Copy-Item "$release\freshen-demo-editor.exe" "$dist\$name Editor.exe"
+    Copy-Item "$demo\scripts\$name Editor.jss" "$dist\JAWS"
+    Copy-Item "$demo\presets\*" "$dist\presets"
+    Copy-Item "$demo\product.toml" $dist
+    Copy-Item "$root\LICENSE" "$dist\LICENSE.txt"
+    if ($version -ne '1.0.0') {
+        Move-Item "$dist\presets\Two.vstpreset" "$dist\presets\Three.vstpreset" -Force
+        Add-Content "$dist\JAWS\$name Editor.jss" '; newer'
+    }
+    & "$release\freshen-pack.exe" $dist $output
+    if ($LASTEXITCODE) { throw "The package $version could not be built" }
 }
-(Get-Content "$demo\product.toml" -Raw).Replace('../../target/release/', '') | Set-Content "$demo\product.toml"
-& $pack "$demo\product.toml" $output --version 1.1.0
-if ($LASTEXITCODE) { throw 'Version 1.1.0 could not be built' }
+
+# an editor of another version must be refused
+Copy-Item "$output\dist-1.0.0\$name Editor.exe" "$output\dist-1.1.0\$name Editor.exe"
+$said = & "$release\freshen-pack.exe" "$output\dist-1.1.0" "$output\mixed" 2>&1 | Out-String
+if ($LASTEXITCODE -eq 0 -or $said -notmatch 'same one') { throw "Mixed versions were packaged: $said" }
+Write-Host 'Mixed versions are refused'
+
 Copy-Item "$release\freshen-user.exe", "$release\examples\fake_scompile.exe" $output
+exit 0

@@ -187,9 +187,11 @@ fn user_key(session: &Session) -> String {
 #[unsafe(no_mangle)]
 pub extern "system" fn FreshenDetect(handle: MSIHANDLE) -> u32 {
     run(handle, |session| {
+        let has_scripts = session.get("FRESHEN_HAS_SCRIPTS") == "yes";
         let versions: Vec<String> = freshen_jaws::installations()
             .into_iter()
             .map(|i| i.version)
+            .filter(|_| has_scripts)
             .collect();
         session.set("FRESHEN_JAWS_FOUND", &versions.join(", "));
         let user = RegKey::predef(HKEY_CURRENT_USER);

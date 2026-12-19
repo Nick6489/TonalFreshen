@@ -99,7 +99,7 @@ impl Work<'_> {
         }
         for name in &self.config.jaws_scripts {
             let outcome = if is_wanted {
-                match fs::read(self.source.join("scripts").join(name)) {
+                match fs::read(self.source.join("JAWS").join(name)) {
                     Ok(source) => freshen_jaws::install(target, name, &source, self.store),
                     Err(e) => Outcome::Failed(e.to_string()),
                 }
@@ -157,19 +157,20 @@ impl Work<'_> {
         }
         let (mut kept, mut failure) = (0, None);
         for (file, name) in wanted.iter().zip(&self.config.presets) {
-            let written = fs::read(self.source.join("presets").join(name)).and_then(|content| {
-                match owned::state(file, Some(&content), self.store) {
-                    State::Current => Ok(()),
-                    State::Foreign => {
-                        kept += 1;
-                        Ok(())
+            let written =
+                fs::read(self.source.join("VST3 Presets").join(name)).and_then(|content| {
+                    match owned::state(file, Some(&content), self.store) {
+                        State::Current => Ok(()),
+                        State::Foreign => {
+                            kept += 1;
+                            Ok(())
+                        }
+                        State::Missing | State::Old => {
+                            fs::write(file, &content)?;
+                            self.store.remember(file, &content)
+                        }
                     }
-                    State::Missing | State::Old => {
-                        fs::write(file, &content)?;
-                        self.store.remember(file, &content)
-                    }
-                }
-            });
+                });
             if let Err(e) = written {
                 failure = Some(format!("{name}: {e}"));
             }
@@ -247,9 +248,11 @@ mod tests {
     fn presets_follow_the_version_and_spare_the_users_own() {
         let root = std::env::temp_dir().join(format!("freshen-work-{}", std::process::id()));
         let source = root.join("program");
-        fs::create_dir_all(source.join("presets")).unwrap();
+        fs::create_dir_all(source.join("VST3 Presets")).unwrap();
         for name in ["A", "B"] {
-            let file = source.join("presets").join(format!("{name}.vstpreset"));
+            let file = source
+                .join("VST3 Presets")
+                .join(format!("{name}.vstpreset"));
             fs::write(file, name).unwrap();
         }
         let places = Places {

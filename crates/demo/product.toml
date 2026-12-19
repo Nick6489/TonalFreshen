@@ -1,27 +1,40 @@
-id = "FreshenDemo"
+# Describes the demo product, as docs/product.md explains. tests/build-demo.ps1 puts the files together.
+
+[product]
 name = "Freshen Demo"
 publisher = "Tonal Freshen"
-version = "1.0.0"
-upgrade-code = "0C2A3C1E-5B0B-4C55-9D67-6E6F2E0B7A11"
 website = "https://github.com/Nick6489/TonalFreshen"
-registry-key = 'Software\Freshen Demo'
+license = "LICENSE.txt"
+upgrade_code = "0C2A3C1E-5B0B-4C55-9D67-6E6F2E0B7A11"
+architectures = ["x64"]
+scope = "machine"
 
-[[vst3]]
-source = "../../target/release/freshen_demo.dll"
-name = "Freshen Demo"
+[editor]
+files = ["Freshen Demo Editor.exe"]
+folder = '{ProgramFiles}\Freshen Demo'
+registry_key = 'HKEY_LOCAL_MACHINE\Software\Freshen Demo'
+registry_value = "InstallFolder"
+start_menu = "Freshen Demo Editor"
 
-[[clap]]
-source = "../../target/release/freshen_demo.dll"
-name = "Freshen Demo"
+[[plugins]]
+format = "VST3"
+files = ['VST3\Freshen Demo.vst3']
+folder = '{CommonProgramFiles}\VST3'
 
-[[program]]
-source = "../../target/release/freshen-demo-editor.exe"
-name = "Freshen Demo Editor.exe"
+[[plugins]]
+format = "CLAP"
+files = ['CLAP\Freshen Demo.clap']
+folder = '{CommonProgramFiles}\CLAP'
 
-[jaws]
-scripts = ["scripts/Freshen Demo Editor.jss"]
-reason = "Without them, JAWS may say wrong values."
+[documents]
+files = ["LICENSE.txt"]
+folder = '{ProgramFiles}\Freshen Demo'
 
 [presets]
-source = "presets"
-folder = 'Tonal Freshen\Freshen Demo'
+files = ['presets\*.vstpreset']
+folder = '{Documents}\VST3 Presets\Tonal Freshen\Freshen Demo'
+
+[jaws]
+script = 'JAWS\Freshen Demo Editor.jss'
+program = "Freshen Demo Editor.exe"
+reason = "Without them, JAWS may say wrong values."

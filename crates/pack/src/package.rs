@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 //! Writes the sources for WiX.
 
-use crate::product::Product;
+use crate::product::{self, Description};
+use crate::version;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::fs;
@@ -30,13 +31,6 @@ fn xml(text: &str) -> String {
         .replace('"', "&quot;")
 }
 
-fn file_name(path: &Path) -> Result<String, String> {
-    path.file_name()
-        .and_then(|n| n.to_str())
-        .map(str::to_string)
-        .ok_or_else(|| format!("{}: not a file", path.display()))
-}
-
 #[derive(Default)]
 struct Files {
     components: String,
@@ -47,16 +41,9 @@ struct Files {
 }
 
 impl Files {
-    /// `folder` is the identifier of a directory, and `path` what is below it.
-    fn add(
-        &mut self,
-        folder: &str,
-        path: &str,
-        source: &Path,
-        is_program: bool,
-        inside: &str,
-    ) -> Result<(), String> {
-        let content = fs::read(source).map_err(|e| format!("{}: {e}", source.display()))?;
+    /// `folder` is the identifier of a directory, and `path` what is below it. `more` goes into the
+    /// component.
+    fn add(&mut self, folder: &str, path: &str, source: &Path, more: &str) -> Result<(), String> {
         self.count += 1;
         let (below, name) = path.rsplit_once('\\').unwrap_or(("", path));
         let below = if below.is_empty() {
@@ -66,13 +53,17 @@ impl Files {
         };
         self.components.push_str(&format!(
             "      <Component Id=\"File{n}\" Directory=\"{folder}\"{below}>\n        \
-             <File Id=\"File{n}\" Source=\"{}\" Name=\"{}\" KeyPath=\"yes\" />\n{inside}      \
+             <File Id=\"File{n}\" Source=\"{}\" Name=\"{}\" KeyPath=\"yes\" />\n{more}      \
              </Component>\n",
             xml(&source.display().to_string()),
             xml(name),
             n = self.count,
         ));
-        if is_program {
+        let mut start = [0; 2];
+        let content = fs::read(source).map_err(|e| format!("{}: {e}", source.display()))?;
+        start.copy_from_slice(content.get(..2).unwrap_or(&[0; 2]));
+        // programs and libraries of any extension
+        if &start == b"MZ" {
             let full = format!("[{folder}]{path}");
             let hash: String = Sha256::digest(&content)[..8]
                 .iter()
@@ -85,93 +76,131 @@ impl Files {
     }
 }
 
+/// A name in the start menu.
+fn shortcut(id: &str, name: &str, description: &str) -> String {
+    format!(
+        "        <Shortcut Id=\"{id}\" Directory=\"ProgramMenuFolder\" Name=\"{}\" \
+         Description=\"{}\" WorkingDirectory=\"INSTALLFOLDER\" />\n",
+        xml(name),
+        xml(description)
+    )
+}
+
+/// The sources and the version.
 pub fn write(
-    product: &Product,
+    description: &Description,
     root: &Path,
     tools: &Path,
     work: &Path,
-) -> Result<Vec<PathBuf>, String> {
+) -> Result<(Vec<PathBuf>, String), String> {
     let show = |e: std::io::Error| e.to_string();
+    let (product, editor) = (&description.product, &description.editor);
     let mut files = Files::default();
-    for entry in &product.vst3 {
-        let path = format!(r"{0}.vst3\Contents\x86_64-win\{0}.vst3", entry.name);
-        files.add("VST3FOLDER", &path, &root.join(&entry.source), true, "")?;
+    // everything that has to be of one version
+    let mut parts: Vec<PathBuf> = Vec::new();
+
+    for plugin in &description.plugins {
+        let directory = plugin.directory()?;
+        for pattern in &plugin.files {
+            for path in product::expand(root, pattern)? {
+                for (below, file) in product::inside(&path)? {
+                    let before = files.programs.len();
+                    files.add(directory, &below, &file, "")?;
+                    if files.programs.len() > before {
+                        parts.push(file);
+                    }
+                }
+            }
+        }
     }
-    for entry in &product.clap {
-        let path = format!("{}.clap", entry.name);
-        files.add("CLAPFOLDER", &path, &root.join(&entry.source), true, "")?;
+    let mut menu = editor
+        .start_menu
+        .as_ref()
+        .map(|name| shortcut("Editor", name, &format!("The editor of {}", product.name)));
+    for pattern in &editor.files {
+        for path in product::expand(root, pattern)? {
+            for (below, file) in product::inside(&path)? {
+                let menu = menu.take().unwrap_or_default();
+                files.add("INSTALLFOLDER", &below, &file, &menu)?;
+                parts.push(file);
+            }
+        }
     }
-    for entry in &product.program {
-        let source = root.join(&entry.source);
-        files.add("INSTALLFOLDER", &entry.name, &source, true, "")?;
+    let mut versions = Vec::new();
+    for file in &parts {
+        versions.push((version::of(file)?, file));
     }
-    for entry in &product.file {
-        let source = root.join(&entry.source);
-        files.add("INSTALLFOLDER", &entry.name, &source, false, "")?;
+    let version = versions[0].0.clone();
+    if let Some((other, file)) = versions.iter().find(|(v, _)| *v != version) {
+        return Err(format!(
+            "{} is version {other}, and {} is version {version}. All parts have to be of the same one",
+            file.display(),
+            versions[0].1.display()
+        ));
+    }
+
+    for pattern in &description.documents.files {
+        for path in product::expand(root, pattern)? {
+            for (below, file) in product::inside(&path)? {
+                files.add("INSTALLFOLDER", &below, &file, "")?;
+            }
+        }
     }
 
     let mut scripts = Vec::new();
-    for script in product.jaws.iter().flat_map(|jaws| &jaws.scripts) {
-        let name = file_name(script)?;
-        let path = format!(r"scripts\{name}");
-        files.add("INSTALLFOLDER", &path, &root.join(script), false, "")?;
-        scripts.push(name);
+    if let Some(jaws) = &description.jaws {
+        for (name, file) in product::inside(&root.join(&jaws.script))? {
+            files.add("INSTALLFOLDER", &format!(r"JAWS\{name}"), &file, "")?;
+            scripts.push(name);
+        }
     }
     let mut presets = Vec::new();
-    if let Some(source) = &product.presets {
-        let folder = root.join(&source.source);
-        let list = fs::read_dir(&folder).map_err(|e| format!("{}: {e}", folder.display()))?;
-        let mut list: Vec<PathBuf> = list.flatten().map(|entry| entry.path()).collect();
-        list.retain(|path| path.extension().is_some_and(|e| e == "vstpreset"));
-        list.sort();
-        if list.is_empty() {
-            return Err(format!("{}: no presets", folder.display()));
-        }
-        for preset in list {
-            let name = file_name(&preset)?;
-            files.add(
-                "INSTALLFOLDER",
-                &format!(r"presets\{name}"),
-                &preset,
-                false,
-                "",
-            )?;
-            presets.push(name);
+    for pattern in description.presets.iter().flat_map(|p| &p.files) {
+        for path in product::expand(root, pattern)? {
+            for (name, file) in product::inside(&path)? {
+                files.add("INSTALLFOLDER", &format!(r"VST3 Presets\{name}"), &file, "")?;
+                presets.push(name);
+            }
         }
     }
 
+    let reason = description.jaws.as_ref().map_or("", |j| &j.reason);
     let config = UserConfig {
-        id: &product.id,
+        id: &product.name,
         name: &product.name,
-        version: &product.version,
-        jaws_reason: product.jaws.as_ref().map_or("", |j| &j.reason),
+        version: &version,
+        jaws_reason: reason,
         jaws_scripts: scripts,
         presets,
-        preset_folder: product.presets.as_ref().map_or("", |p| &p.folder),
+        preset_folder: match &description.presets {
+            Some(presets) => presets.below()?,
+            None => "",
+        },
     };
     let config = toml::to_string(&config).map_err(|e| e.to_string())?;
-    let config_file = work.join("user-setup.toml");
-    fs::write(&config_file, config).map_err(show)?;
-    files.add("INSTALLFOLDER", "user-setup.toml", &config_file, false, "")?;
-    let license = work.join("Tonal Freshen License.txt");
-    fs::write(&license, LICENSE).map_err(show)?;
+    for (name, text) in [
+        ("user-setup.toml", config.as_str()),
+        ("Tonal Freshen License.txt", LICENSE),
+    ] {
+        let file = work.join(name);
+        fs::write(&file, text).map_err(show)?;
+        files.add("INSTALLFOLDER", name, &file, "")?;
+    }
+    let setup = format!("{} User Setup.exe", product.name);
+    let menu = shortcut(
+        "UserSetup",
+        &format!("{} User Setup", product.name),
+        &format!(
+            "Sets up JAWS scripts and presets of {} for your user account",
+            product.name
+        ),
+    );
     files.add(
         "INSTALLFOLDER",
-        "Tonal Freshen License.txt",
-        &license,
-        false,
-        "",
+        &setup,
+        &tools.join("freshen-user.exe"),
+        &menu,
     )?;
-
-    let setup = format!("{} User Setup.exe", product.name);
-    let shortcut = format!(
-        "        <Shortcut Id=\"UserSetup\" Directory=\"ProgramMenuFolder\" Name=\"{name} User \
-         Setup\" Description=\"Sets up JAWS scripts and presets of {name} for your user account\" \
-         WorkingDirectory=\"INSTALLFOLDER\" />\n",
-        name = xml(&product.name)
-    );
-    let user = tools.join("freshen-user.exe");
-    files.add("INSTALLFOLDER", &setup, &user, true, &shortcut)?;
 
     // a folder chosen earlier may differ from the one for this version
     let mut in_use = files.programs.clone();
@@ -184,20 +213,23 @@ pub fn write(
     );
     let source = format!(
         include_str!("package.wxs"),
-        id = product.id,
         name = xml(&product.name),
         publisher = xml(&product.publisher),
-        version = product.version,
+        version = version,
         upgrade_code = xml(&product.upgrade_code),
         website = xml(&product.website),
-        registry_key = xml(&product.registry_key),
+        folder = xml(editor.folder_name()?),
+        registry_key = xml(editor.key()?),
+        registry_value = xml(&editor.registry_value),
         guard = xml(&tools.join("freshen_guard.dll").display().to_string()),
-        reason = xml(product
-            .jaws
-            .as_ref()
-            .map(|j| j.reason.as_str())
-            .filter(|r| !r.is_empty())
-            .unwrap_or("None")),
+        // a property cannot be empty
+        reason = xml(if reason.is_empty() { "-" } else { reason }),
+        // without scripts, nothing about JAWS is offered
+        has_scripts = if description.jaws.is_some() {
+            "yes"
+        } else {
+            "no"
+        },
         setup = xml(&setup),
         in_use = xml(&in_use.join("|")),
         hashes = xml(&files.hashes.join("|")),
@@ -206,5 +238,5 @@ pub fn write(
     let (package, dialogs) = (work.join("package.wxs"), work.join("dialogs.wxs"));
     fs::write(&package, source).map_err(show)?;
     fs::write(&dialogs, DIALOGS).map_err(show)?;
-    Ok(vec![package, dialogs])
+    Ok((vec![package, dialogs], version))
 }

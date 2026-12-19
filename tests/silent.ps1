@@ -17,7 +17,7 @@ $presets = "$([Environment]::GetFolderPath('MyDocuments'))\VST3 Presets\Tonal Fr
 $settings = "$env:APPDATA\Freedom Scientific\JAWS\2099\Settings\enu"
 $script = "$settings\$name Editor.jss"
 $compiled = "$settings\$name Editor.jsb"
-$record = 'HKCU:\Software\Tonal Freshen\FreshenDemo'
+$record = 'HKCU:\Software\Tonal Freshen\Freshen Demo'
 $shortcut = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\$name User Setup.lnk"
 
 function Get-Hashes { ($binaries | ForEach-Object { if (Test-Path $_) { (Get-FileHash $_).Hash } else { 'missing' } }) -join ' ' }
@@ -40,7 +40,7 @@ Check 'succeeds' ((Invoke-Msi 'fresh' '/i', "`"$old`"") -eq 0)
 Check 'plugins and editor are there' ((Get-Hashes) -notmatch 'missing')
 Check 'the registry names the folder' ((Get-ItemProperty $key).InstallFolder.TrimEnd('\') -eq $program)
 Check 'listed as 1.0.0' ((Get-Version) -eq '1.0.0')
-Check 'shortcut' (Test-Path $shortcut)
+Check 'shortcuts' ((Test-Path $shortcut) -and (Test-Path $shortcut.Replace('User Setup', 'Editor')))
 Check 'presets' ((Test-Path "$presets\One.vstpreset") -and (Test-Path "$presets\Two.vstpreset"))
 Check 'script is compiled, without administrator rights' ((Test-Path $script) -and (Test-Path $compiled))
 if (Test-Path $script) {

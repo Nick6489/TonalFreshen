@@ -16,16 +16,17 @@
     <Property Id="REINSTALLMODE" Value="amus" />
 
     <Property Id="JAWSSCRIPTS" Secure="yes" />
-    <Property Id="FRESHEN_ID" Value="{id}" />
+    <Property Id="FRESHEN_ID" Value="{name}" />
+    <Property Id="FRESHEN_HAS_SCRIPTS" Value="{has_scripts}" />
     <Property Id="FRESHEN_JAWS_REASON" Value="{reason}" />
     <Property Id="FRESHEN_OLD_FOLDER" Secure="yes">
-      <RegistrySearch Id="OldFolder" Root="HKLM" Key="{registry_key}" Name="InstallFolder" Type="raw" />
+      <RegistrySearch Id="OldFolder" Root="HKLM" Key="{registry_key}" Name="{registry_value}" Type="raw" />
     </Property>
     <SetProperty Id="INSTALLFOLDER" Action="FreshenKeepFolder" Value="[FRESHEN_OLD_FOLDER]" After="AppSearch" Sequence="both" Condition="FRESHEN_OLD_FOLDER AND NOT INSTALLFOLDER" />
     <SetProperty Id="FRESHEN_FILES" Value="{in_use}" After="CostFinalize" Sequence="both" />
 
     <StandardDirectory Id="ProgramFiles64Folder">
-      <Directory Id="INSTALLFOLDER" Name="{name}" />
+      <Directory Id="INSTALLFOLDER" Name="{folder}" />
     </StandardDirectory>
     <StandardDirectory Id="CommonFiles64Folder">
       <Directory Id="VST3FOLDER" Name="VST3" />
@@ -36,7 +37,7 @@
     <Feature Id="Main" Title="{name}" Level="1" AllowAbsent="no">
       <Component Id="Registry" Directory="INSTALLFOLDER">
         <RegistryKey Root="HKLM" Key="{registry_key}">
-          <RegistryValue Name="InstallFolder" Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+          <RegistryValue Name="{registry_value}" Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
           <RegistryValue Name="Version" Type="string" Value="{version}" />
         </RegistryKey>
       </Component>

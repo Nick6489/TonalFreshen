@@ -16,10 +16,10 @@ pub struct Config {
     /// What JAWS users miss without the scripts.
     #[serde(default)]
     pub jaws_reason: String,
-    /// File names in the folder `scripts`.
+    /// File names in the folder `JAWS`.
     #[serde(default)]
     pub jaws_scripts: Vec<String>,
-    /// File names in the folder `presets`.
+    /// File names in the folder `VST3 Presets`.
     #[serde(default)]
     pub presets: Vec<String>,
     /// Vendor and product, below `VST3 Presets`.

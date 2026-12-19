@@ -9,3 +9,6 @@ publish.workspace = true
 
 [lib]
 crate-type = ["cdylib"]
+
+[build-dependencies]
+embed-resource = "3.0.12"
