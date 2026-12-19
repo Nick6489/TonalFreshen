@@ -52,7 +52,7 @@ Check 'a leftover of JAWS is ignored' ($last_log -notmatch 'JAWS 2097')
 $first = Get-Hashes
 
 Section 'Repair'
-Remove-Item $clap, $compiled
+Remove-Item $clap, $compiled -ErrorAction Ignore
 Add-Content $editor 'damage'
 Check 'succeeds' ((Invoke-Msi 'repair' '/fa', "`"$old`"") -eq 0)
 Check 'all files are as before' ((Get-Hashes) -eq $first)
@@ -123,7 +123,7 @@ Check-Gone
 Check 'our presets are gone' (-not (Test-Path "$presets\One.vstpreset"))
 Check "the user's preset and script stay" ((Test-Path "$presets\Mine.vstpreset") -and (Test-Path $script) -and (Test-Path $compiled))
 Check 'no record stays' (-not (Test-Path 'HKCU:\Software\Tonal Freshen'))
-Remove-Item "$presets\Mine.vstpreset", $script, $compiled
+Remove-Item "$presets\Mine.vstpreset", $script, $compiled -ErrorAction Ignore
 
 Section 'Another folder, and no scripts'
 $folder = 'C:\Own Folder\Demo'

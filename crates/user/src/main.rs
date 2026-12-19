@@ -18,6 +18,7 @@ mod work;
 
 use config::Config;
 use freshen_jaws::owned::Owned;
+use std::io::Write;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use store::Store;
@@ -27,6 +28,13 @@ use windows_sys::Win32::System::Console::{
 use work::{Jaws, Places, Report, Work, title};
 
 const SKIPPED: u8 = 2;
+
+/// Prints a line. If nobody listens any more, that is no reason to stop.
+macro_rules! say {
+    ($($text:tt)*) => {{
+        let _ = writeln!(std::io::stdout(), $($text)*);
+    }};
+}
 
 struct App {
     config: Config,
@@ -71,7 +79,7 @@ fn main() -> ExitCode {
     match run(&arguments) {
         Ok(code) => ExitCode::from(code),
         Err(why) => {
-            println!("{why}");
+            say!("{why}");
             if arguments.is_empty() {
                 let _ = dialog::choose("Setup", "This did not work", &why, &[], true);
             }
@@ -92,7 +100,7 @@ fn run(arguments: &[&str]) -> Result<u8, String> {
     }
     if let Some(why) = identity::objection()? {
         let text = format!("Nothing was set up for a user, because {why}.");
-        println!("{text}");
+        say!("{text}");
         if arguments.is_empty() {
             dialog::choose("Setup", "Nothing was set up", &text, &[], true)?;
         }
@@ -111,30 +119,30 @@ fn run(arguments: &[&str]) -> Result<u8, String> {
     } else {
         app.work().apply(jaws)
     };
-    println!("{}", report.text());
     if is_removal {
         app.store.close(&app.config.id);
     } else {
         app.store.set_result(&report.text());
     }
+    say!("{}", report.text());
     Ok(u8::from(report.has_failed))
 }
 
 fn status() -> Result<u8, String> {
     match identity::objection()? {
-        Some(why) => println!("No user to set up: {why}"),
-        None => println!("The signed-in user can be set up"),
+        Some(why) => say!("No user to set up: {why}"),
+        None => say!("The signed-in user can be set up"),
     }
     let places = identity::places()?;
-    println!("Documents: {}", places.documents.display());
+    say!("Documents: {}", places.documents.display());
     for target in freshen_jaws::targets(&freshen_jaws::installations(), &places.roaming) {
         let ready = if target.is_ready() {
             "ready"
         } else {
             "this user never started it"
         };
-        println!("{}: {} ({ready})", title(&target), target.folder.display());
-        println!("  compiler: {}", target.compiler.display());
+        say!("{}: {} ({ready})", title(&target), target.folder.display());
+        say!("  compiler: {}", target.compiler.display());
     }
     Ok(0)
 }
