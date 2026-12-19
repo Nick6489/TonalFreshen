@@ -214,7 +214,7 @@ pub extern "system" fn FreshenDetect(handle: MSIHANDLE) -> u32 {
 #[unsafe(no_mangle)]
 pub extern "system" fn FreshenResult(handle: MSIHANDLE) -> u32 {
     run(handle, |session| {
-        if session.get("REMOVE").eq_ignore_ascii_case("ALL") {
+        if session.get("FRESHEN_REMOVING") == "1" {
             let text =
                 "It is uninstalled. Presets and scripts that you have changed are still there.";
             session.set("FRESHEN_RESULT", text);

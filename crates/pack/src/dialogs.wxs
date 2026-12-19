@@ -40,7 +40,8 @@
         <Control Id="Remove" Type="PushButton" X="125" Y="95" Width="100" Height="18" ElevationShield="yes" Text="Re&amp;move">
           <Publish Event="DoAction" Value="FreshenCheckWindow" Order="1" />
           <Publish Event="Remove" Value="ALL" Order="2" Condition="NOT FRESHEN_BUSY" />
-          <Publish Event="EndDialog" Value="Return" Order="3" Condition="NOT FRESHEN_BUSY" />
+          <Publish Property="FRESHEN_REMOVING" Value="1" Order="3" Condition="NOT FRESHEN_BUSY" />
+          <Publish Event="EndDialog" Value="Return" Order="4" Condition="NOT FRESHEN_BUSY" />
         </Control>
         <Control Id="Cancel" Type="PushButton" X="290" Y="140" Width="65" Height="18" Cancel="yes" Text="Cancel">
           <Publish Event="EndDialog" Value="Exit" />
