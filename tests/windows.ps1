@@ -42,11 +42,14 @@ function Get-Speech {
     $said -join "`n"
 }
 
+Add-Type -Namespace Freshen -Name User -MemberDefinition @'
+[DllImport("user32", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowW(IntPtr kind, string title);
+[DllImport("user32")] public static extern bool IsWindowVisible(IntPtr window);
+'@
 function Find-Window([string]$title) {
-    $root = [Windows.Automation.AutomationElement]::RootElement
-    $all = [Windows.Automation.Condition]::TrueCondition
-    foreach ($window in $root.FindAll('Children', $all)) {
-        try { if ($window.Current.Name -like $title) { return $window } } catch {}
+    $window = [Freshen.User]::FindWindowW([IntPtr]::Zero, $title)
+    if ($window -ne [IntPtr]::Zero -and [Freshen.User]::IsWindowVisible($window)) {
+        [Windows.Automation.AutomationElement]::FromHandle($window)
     }
 }
 

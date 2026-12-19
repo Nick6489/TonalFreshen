@@ -12,7 +12,8 @@
       <Dialog Id="OptionsDlg" Width="370" Height="230" Title="[ProductName] [ProductVersion] Setup">
         <Control Id="Heading" Type="Text" X="15" Y="12" Width="340" Height="20" NoPrefix="yes" Text="{\Heading}Install [ProductName] [ProductVersion]" />
         <Control Id="About" Type="Text" X="15" Y="38" Width="340" Height="36" NoPrefix="yes" Text="The plugins are installed for all users of this computer. An older version is replaced. Close your audio programs first." />
-        <Control Id="FolderLabel" Type="Text" X="15" Y="82" Width="340" Height="12" Text="&amp;Folder for the programs that belong to the plugins:" />
+        <!-- Only in the order of the Tab key does the text come right before the field, so that it is its name. -->
+        <Control Id="FolderLabel" Type="Text" TabSkip="no" X="15" Y="82" Width="340" Height="12" Text="&amp;Folder for the programs that belong to the plugins:" />
         <Control Id="Folder" Type="PathEdit" X="15" Y="95" Width="340" Height="16" Property="INSTALLFOLDER" />
         <Control Id="Jaws" Type="CheckBox" X="15" Y="122" Width="340" Height="14" Property="FRESHEN_JAWS_BOX" CheckBoxValue="1" Text="Install &amp;JAWS scripts for me (recommended)" HideCondition="NOT FRESHEN_JAWS_FOUND" />
         <Control Id="JawsReason" Type="Text" X="27" Y="138" Width="328" Height="36" NoPrefix="yes" Text="Found: JAWS [FRESHEN_JAWS_FOUND]. [FRESHEN_JAWS_REASON]" HideCondition="NOT FRESHEN_JAWS_FOUND" />

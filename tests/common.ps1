@@ -22,8 +22,9 @@ function Invoke-Msi([string]$name, [string[]]$arguments) {
     $p = Start-Process msiexec -ArgumentList $all -PassThru -Wait
     Write-Host "  msiexec $($arguments -join ' '): $($p.ExitCode)"
     $script:last_log = Get-Content $log -Raw
-    ($script:last_log -split "`r?`n" | Select-String 'Tonal Freshen: (.*)').Matches |
-        ForEach-Object { Write-Host "    $($_.Groups[1].Value)" }
+    foreach ($match in [regex]::Matches($script:last_log, 'Tonal Freshen: ([^\r\n]*)')) {
+        Write-Host "    $($match.Groups[1].Value)"
+    }
     $p.ExitCode
 }
 
