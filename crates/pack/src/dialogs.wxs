@@ -1,0 +1,135 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!-- All dialogs. Text comes before the control it belongs to, the focus starts at the first thing to
+     decide, Enter goes on and Escape goes back. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Fragment>
+    <UI Id="FreshenDialogs">
+      <TextStyle Id="Normal" FaceName="Segoe UI" Size="9" />
+      <TextStyle Id="Heading" FaceName="Segoe UI" Size="13" />
+      <Property Id="DefaultUIFont" Value="Normal" />
+      <Property Id="ErrorDialog" Value="ErrorDlg" />
+
+      <Dialog Id="OptionsDlg" Width="370" Height="230" Title="[ProductName] [ProductVersion] Setup">
+        <Control Id="Heading" Type="Text" X="15" Y="12" Width="340" Height="20" NoPrefix="yes" Text="{\Heading}Install [ProductName] [ProductVersion]" />
+        <Control Id="About" Type="Text" X="15" Y="38" Width="340" Height="36" NoPrefix="yes" Text="The plugins are installed for all users of this computer. An older version is replaced. Close your audio programs first." />
+        <Control Id="FolderLabel" Type="Text" X="15" Y="82" Width="340" Height="12" Text="&amp;Folder for the programs that belong to the plugins:" />
+        <Control Id="Folder" Type="PathEdit" X="15" Y="95" Width="340" Height="16" Property="INSTALLFOLDER" />
+        <Control Id="Jaws" Type="CheckBox" X="15" Y="122" Width="340" Height="14" Property="FRESHEN_JAWS_BOX" CheckBoxValue="1" Text="Install &amp;JAWS scripts for me (recommended)" HideCondition="NOT FRESHEN_JAWS_FOUND" />
+        <Control Id="JawsReason" Type="Text" X="27" Y="138" Width="328" Height="36" NoPrefix="yes" Text="Found: JAWS [FRESHEN_JAWS_FOUND]. [FRESHEN_JAWS_REASON]" HideCondition="NOT FRESHEN_JAWS_FOUND" />
+        <Control Id="Install" Type="PushButton" X="220" Y="200" Width="65" Height="18" Default="yes" ElevationShield="yes" Text="&amp;Install">
+          <Publish Event="SetTargetPath" Value="INSTALLFOLDER" Order="1" />
+          <Publish Event="DoAction" Value="SetFRESHEN_FILES" Order="2" />
+          <Publish Event="DoAction" Value="FreshenCheckWindow" Order="3" />
+          <Publish Property="JAWSSCRIPTS" Value="1" Order="4" Condition="FRESHEN_JAWS_FOUND AND FRESHEN_JAWS_BOX" />
+          <Publish Property="JAWSSCRIPTS" Value="0" Order="5" Condition="FRESHEN_JAWS_FOUND AND NOT FRESHEN_JAWS_BOX" />
+          <Publish Event="EndDialog" Value="Return" Order="6" Condition="NOT FRESHEN_BUSY" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="290" Y="200" Width="65" Height="18" Cancel="yes" Text="Cancel">
+          <Publish Event="EndDialog" Value="Exit" />
+        </Control>
+      </Dialog>
+
+      <Dialog Id="MaintenanceDlg" Width="370" Height="170" Title="[ProductName] [ProductVersion] Setup">
+        <Control Id="Heading" Type="Text" X="15" Y="12" Width="340" Height="20" NoPrefix="yes" Text="{\Heading}[ProductName] is installed" />
+        <Control Id="About" Type="Text" X="15" Y="38" Width="340" Height="48" NoPrefix="yes" Text="Repair installs all files again. Remove uninstalls [ProductName]. Presets and scripts that you have changed stay. Close your audio programs first." />
+        <Control Id="Repair" Type="PushButton" X="15" Y="95" Width="100" Height="18" Default="yes" ElevationShield="yes" Text="&amp;Repair">
+          <Publish Event="DoAction" Value="FreshenCheckWindow" Order="1" />
+          <Publish Event="ReinstallMode" Value="amus" Order="2" Condition="NOT FRESHEN_BUSY" />
+          <Publish Event="Reinstall" Value="ALL" Order="3" Condition="NOT FRESHEN_BUSY" />
+          <Publish Event="EndDialog" Value="Return" Order="4" Condition="NOT FRESHEN_BUSY" />
+        </Control>
+        <Control Id="Remove" Type="PushButton" X="125" Y="95" Width="100" Height="18" ElevationShield="yes" Text="Re&amp;move">
+          <Publish Event="DoAction" Value="FreshenCheckWindow" Order="1" />
+          <Publish Event="Remove" Value="ALL" Order="2" Condition="NOT FRESHEN_BUSY" />
+          <Publish Event="EndDialog" Value="Return" Order="3" Condition="NOT FRESHEN_BUSY" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="290" Y="140" Width="65" Height="18" Cancel="yes" Text="Cancel">
+          <Publish Event="EndDialog" Value="Exit" />
+        </Control>
+      </Dialog>
+
+      <Dialog Id="ProgressDlg" Width="370" Height="130" Title="[ProductName] [ProductVersion] Setup" Modeless="yes">
+        <Control Id="Heading" Type="Text" X="15" Y="12" Width="340" Height="20" NoPrefix="yes" Text="{\Heading}Please wait" />
+        <Control Id="Action" Type="Text" X="15" Y="40" Width="340" Height="14" NoPrefix="yes" Text="Getting ready">
+          <Subscribe Event="ActionText" Attribute="Text" />
+        </Control>
+        <Control Id="Bar" Type="ProgressBar" X="15" Y="60" Width="340" Height="10" ProgressBlocks="yes" Text="Progress">
+          <Subscribe Event="SetProgress" Attribute="Progress" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="290" Y="100" Width="65" Height="18" Default="yes" Cancel="yes" Text="Cancel">
+          <Publish Event="SpawnDialog" Value="CancelDlg" />
+        </Control>
+      </Dialog>
+
+      <Dialog Id="CancelDlg" Width="260" Height="85" Title="Cancel [ProductName] Setup?">
+        <Control Id="Question" Type="Text" X="15" Y="15" Width="230" Height="24" NoPrefix="yes" Text="Do you want to stop? Everything goes back to how it was." />
+        <Control Id="No" Type="PushButton" X="130" Y="55" Width="55" Height="18" Default="yes" Cancel="yes" Text="&amp;No">
+          <Publish Event="EndDialog" Value="Return" />
+        </Control>
+        <Control Id="Yes" Type="PushButton" X="190" Y="55" Width="55" Height="18" Text="&amp;Yes">
+          <Publish Event="EndDialog" Value="Exit" />
+        </Control>
+      </Dialog>
+
+      <Dialog Id="ErrorDlg" Width="330" Height="180" Title="[ProductName] Setup: problem" ErrorDialog="yes">
+        <Control Id="ErrorText" Type="Text" TabSkip="no" X="15" Y="15" Width="300" Height="120" NoPrefix="yes" Text="Information about this problem" />
+        <Control Id="Y" Type="PushButton" X="100" Y="150" Width="65" Height="18" TabSkip="yes" Text="&amp;Yes">
+          <Publish Event="EndDialog" Value="ErrorYes" />
+        </Control>
+        <Control Id="N" Type="PushButton" X="100" Y="150" Width="65" Height="18" TabSkip="yes" Text="&amp;No">
+          <Publish Event="EndDialog" Value="ErrorNo" />
+        </Control>
+        <Control Id="R" Type="PushButton" X="100" Y="150" Width="65" Height="18" TabSkip="yes" Text="&amp;Retry">
+          <Publish Event="EndDialog" Value="ErrorRetry" />
+        </Control>
+        <Control Id="I" Type="PushButton" X="100" Y="150" Width="65" Height="18" TabSkip="yes" Text="&amp;Ignore">
+          <Publish Event="EndDialog" Value="ErrorIgnore" />
+        </Control>
+        <Control Id="O" Type="PushButton" X="100" Y="150" Width="65" Height="18" TabSkip="yes" Text="OK">
+          <Publish Event="EndDialog" Value="ErrorOk" />
+        </Control>
+        <Control Id="A" Type="PushButton" X="100" Y="150" Width="65" Height="18" TabSkip="yes" Text="&amp;Abort">
+          <Publish Event="EndDialog" Value="ErrorAbort" />
+        </Control>
+        <Control Id="C" Type="PushButton" X="100" Y="150" Width="65" Height="18" TabSkip="yes" Text="Cancel">
+          <Publish Event="EndDialog" Value="ErrorCancel" />
+        </Control>
+      </Dialog>
+
+      <Dialog Id="DoneDlg" Width="370" Height="200" Title="[ProductName] Setup: finished">
+        <Control Id="Heading" Type="Text" X="15" Y="12" Width="340" Height="20" NoPrefix="yes" Text="{\Heading}[ProductName] Setup has finished" />
+        <Control Id="Result" Type="Text" X="15" Y="38" Width="340" Height="115" NoPrefix="yes" Text="[FRESHEN_RESULT]" />
+        <Control Id="Close" Type="PushButton" X="290" Y="170" Width="65" Height="18" Default="yes" Cancel="yes" Text="&amp;Close">
+          <Publish Event="EndDialog" Value="Return" />
+        </Control>
+      </Dialog>
+
+      <Dialog Id="FailedDlg" Width="370" Height="140" Title="[ProductName] Setup: failed">
+        <Control Id="Heading" Type="Text" X="15" Y="12" Width="340" Height="20" NoPrefix="yes" Text="{\Heading}[ProductName] Setup has failed" />
+        <Control Id="About" Type="Text" X="15" Y="38" Width="340" Height="48" NoPrefix="yes" Text="Everything is as it was before. To find out more, start the installer again with a log. The documentation says how." />
+        <Control Id="Close" Type="PushButton" X="290" Y="110" Width="65" Height="18" Default="yes" Cancel="yes" Text="&amp;Close">
+          <Publish Event="EndDialog" Value="Exit" />
+        </Control>
+      </Dialog>
+
+      <Dialog Id="CancelledDlg" Width="370" Height="140" Title="[ProductName] Setup: cancelled">
+        <Control Id="Heading" Type="Text" X="15" Y="12" Width="340" Height="20" NoPrefix="yes" Text="{\Heading}[ProductName] Setup was cancelled" />
+        <Control Id="About" Type="Text" X="15" Y="38" Width="340" Height="48" NoPrefix="yes" Text="Everything is as it was before." />
+        <Control Id="Close" Type="PushButton" X="290" Y="110" Width="65" Height="18" Default="yes" Cancel="yes" Text="&amp;Close">
+          <Publish Event="EndDialog" Value="Exit" />
+        </Control>
+      </Dialog>
+
+      <InstallUISequence>
+        <Custom Action="FreshenDetect" After="CostFinalize" />
+        <Show Dialog="OptionsDlg" After="FreshenDetect" Condition="NOT Installed" />
+        <Show Dialog="MaintenanceDlg" After="OptionsDlg" Condition="Installed AND NOT REMOVE AND NOT REINSTALL AND NOT RESUME" />
+        <Show Dialog="ProgressDlg" After="MaintenanceDlg" />
+        <Custom Action="FreshenResult" After="ExecuteAction" />
+        <Show Dialog="DoneDlg" OnExit="success" />
+        <Show Dialog="FailedDlg" OnExit="error" />
+        <Show Dialog="CancelledDlg" OnExit="cancel" />
+      </InstallUISequence>
+    </UI>
+  </Fragment>
+</Wix>

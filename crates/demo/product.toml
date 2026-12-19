@@ -1,0 +1,27 @@
+id = "FreshenDemo"
+name = "Freshen Demo"
+publisher = "Tonal Freshen"
+version = "1.0.0"
+upgrade-code = "0C2A3C1E-5B0B-4C55-9D67-6E6F2E0B7A11"
+website = "https://github.com/Nick6489/TonalFreshen"
+registry-key = 'Software\Freshen Demo'
+
+[[vst3]]
+source = "../../target/release/freshen_demo.dll"
+name = "Freshen Demo"
+
+[[clap]]
+source = "../../target/release/freshen_demo.dll"
+name = "Freshen Demo"
+
+[[program]]
+source = "../../target/release/freshen-demo-editor.exe"
+name = "Freshen Demo Editor.exe"
+
+[jaws]
+scripts = ["scripts/Freshen Demo Editor.jss"]
+reason = "Without them, JAWS may say wrong values."
+
+[presets]
+source = "presets"
+folder = 'Tonal Freshen\Freshen Demo'

@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: windows-${{ hashFiles('Cargo.lock') }}
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+      - run: cargo build --release --workspace --locked
+      - run: cargo build --release --locked -p freshen-jaws --example fake_scompile
+      - run: dotnet tool install --global wix --version 7.0.1
+      - run: pwsh tests/build-demo.ps1 packages
+      # What is left out here is so on purpose. docs/design.md says why.
+      - name: Validate the package
+        run: wix msi validate -acceptEula wix7 -sice ICE03 -sice ICE20 -sice ICE40 -sice ICE43 -sice ICE57 -sice ICE61 packages/Freshen-Demo-1.0.0-x64.msi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: |
+            packages/*.msi
+            packages/*.exe
+
+  silent:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: packages
+      - run: pwsh tests/silent.ps1 packages
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-silent
+          path: logs

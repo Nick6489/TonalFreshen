@@ -1,0 +1,74 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!-- The names in braces are filled in by package.rs. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="{name}" Manufacturer="{publisher}" Version="{version}" UpgradeCode="{upgrade_code}" Language="1033" Scope="perMachine" InstallerVersion="500" Compressed="yes">
+    <SummaryInformation Description="Installs {name}" />
+    <!-- The same version may be installed again, so that a new build of it does not end up beside the old one. -->
+    <MajorUpgrade AllowSameVersionUpgrades="yes" Schedule="afterInstallInitialize" DowngradeErrorMessage="A newer version of {name} is installed already. To go back to an older one, uninstall it first." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Property Id="ARPURLINFOABOUT" Value="{website}" />
+    <!-- Never close a program, and never restart Windows or replace files at the next start. -->
+    <Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable" />
+    <Property Id="MSIDISABLERMRESTART" Value="1" />
+    <SetProperty Id="REBOOT" Action="FreshenNeverRestart" Value="ReallySuppress" Before="AppSearch" Sequence="both" />
+    <!-- All files always come from this package, so that their versions cannot mix. -->
+    <Property Id="REINSTALLMODE" Value="amus" />
+
+    <Property Id="JAWSSCRIPTS" Secure="yes" />
+    <Property Id="FRESHEN_ID" Value="{id}" />
+    <Property Id="FRESHEN_JAWS_REASON" Value="{reason}" />
+    <Property Id="FRESHEN_OLD_FOLDER" Secure="yes">
+      <RegistrySearch Id="OldFolder" Root="HKLM" Key="{registry_key}" Name="InstallFolder" Type="raw" />
+    </Property>
+    <SetProperty Id="INSTALLFOLDER" Action="FreshenKeepFolder" Value="[FRESHEN_OLD_FOLDER]" After="AppSearch" Sequence="both" Condition="FRESHEN_OLD_FOLDER AND NOT INSTALLFOLDER" />
+    <SetProperty Id="FRESHEN_FILES" Value="{in_use}" After="CostFinalize" Sequence="both" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="{name}" />
+    </StandardDirectory>
+    <StandardDirectory Id="CommonFiles64Folder">
+      <Directory Id="VST3FOLDER" Name="VST3" />
+      <Directory Id="CLAPFOLDER" Name="CLAP" />
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <Feature Id="Main" Title="{name}" Level="1" AllowAbsent="no">
+      <Component Id="Registry" Directory="INSTALLFOLDER">
+        <RegistryKey Root="HKLM" Key="{registry_key}">
+          <RegistryValue Name="InstallFolder" Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+          <RegistryValue Name="Version" Type="string" Value="{version}" />
+        </RegistryKey>
+      </Component>
+{components}    </Feature>
+
+    <Binary Id="FreshenGuard" SourceFile="{guard}" />
+    <CustomAction Id="FreshenDetect" BinaryRef="FreshenGuard" DllEntry="FreshenDetect" Return="ignore" />
+    <CustomAction Id="FreshenResult" BinaryRef="FreshenGuard" DllEntry="FreshenResult" Return="ignore" />
+    <CustomAction Id="FreshenCheckWindow" BinaryRef="FreshenGuard" DllEntry="FreshenCheckWindow" />
+    <CustomAction Id="FreshenCheck" BinaryRef="FreshenGuard" DllEntry="FreshenCheck" />
+    <CustomAction Id="FreshenCheckAgain" BinaryRef="FreshenGuard" DllEntry="FreshenCheck" Execute="deferred" Impersonate="no" />
+    <CustomAction Id="FreshenVerify" BinaryRef="FreshenGuard" DllEntry="FreshenVerify" Execute="deferred" Impersonate="no" />
+    <CustomAction Id="FreshenApply" BinaryRef="FreshenGuard" DllEntry="FreshenApply" Return="ignore" />
+    <CustomAction Id="FreshenUndoRemove" BinaryRef="FreshenGuard" DllEntry="FreshenUndoRemove" Execute="rollback" Return="ignore" />
+    <CustomAction Id="FreshenRemove" BinaryRef="FreshenGuard" DllEntry="FreshenRemove" Execute="deferred" Return="ignore" />
+
+    <SetProperty Id="FreshenCheckAgain" Value="[FRESHEN_FILES]" Before="FreshenCheckAgain" Sequence="execute" />
+    <SetProperty Id="FreshenVerify" Value="{hashes}" Before="FreshenVerify" Sequence="execute" />
+    <SetProperty Id="FRESHEN_USER_SETUP" Value="[INSTALLFOLDER]{setup}" After="CostFinalize" Sequence="execute" />
+    <SetProperty Id="FreshenRemove" Value="[FRESHEN_USER_SETUP]" Before="FreshenRemove" Sequence="execute" />
+    <SetProperty Id="FreshenUndoRemove" Value="[FRESHEN_USER_SETUP]" Before="FreshenUndoRemove" Sequence="execute" />
+
+    <InstallExecuteSequence>
+      <Custom Action="FreshenCheck" Before="InstallValidate" />
+      <!-- When an old version is replaced, its own removal has made this check before. -->
+      <Custom Action="FreshenCheckAgain" Before="ProcessComponents" />
+      <Custom Action="FreshenUndoRemove" After="FreshenCheckAgain" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="FreshenRemove" After="FreshenUndoRemove" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="FreshenVerify" Before="InstallFinalize" Condition="NOT REMOVE~=&quot;ALL&quot;" />
+      <Custom Action="FreshenApply" After="InstallFinalize" Condition="NOT REMOVE~=&quot;ALL&quot;" />
+    </InstallExecuteSequence>
+
+    <UIRef Id="FreshenDialogs" />
+  </Package>
+</Wix>

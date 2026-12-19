@@ -1,0 +1,11 @@
+[package]
+name = "freshen-demo"
+description = "A product that does nothing, to test the installer with"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]

@@ -1,0 +1,12 @@
+[package]
+name = "freshen-jaws"
+description = "Finds installations of JAWS, and installs and removes scripts for the signed-in user"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+sha2.workspace = true
+winreg.workspace = true
