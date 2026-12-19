@@ -51,3 +51,25 @@ jobs:
         with:
           name: logs-silent
           path: logs
+
+  windows:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: packages
+      - name: Get NVDA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download release-2026.3.2 -R nvaccess/nvda -p nvda_2026.3.2.exe
+          if ((Get-FileHash nvda_2026.3.2.exe).Hash -ne 'DAF2ABFE6F94BA4CB842D39F1A65224A6C6954AD1CB965332D554B70169BD13E') { throw 'Not the NVDA that was expected' }
+      - run: pwsh tests/windows.ps1 packages (Resolve-Path nvda_2026.3.2.exe).Path
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-windows
+          path: logs

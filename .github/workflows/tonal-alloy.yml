@@ -1,0 +1,60 @@
+name: Tonal Alloy
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Nick6489/TonalAlloy
+          path: alloy
+      - run: rustup toolchain install stable --profile minimal
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            alloy/target
+          key: alloy-static-${{ hashFiles('alloy/Cargo.lock') }}
+      - name: Build Tonal Alloy without the Visual C++ runtime
+        working-directory: alloy
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: |
+          cargo build --release --locked -p tonal-alloy-plugin -p tonal-alloy-editor
+          if ($LASTEXITCODE) { exit 1 }
+          cargo run --release --locked -p tonal-alloy-plugin --example vst3_presets -- target/presets
+      - run: cargo build --release --locked -p freshen-pack -p freshen-user -p freshen-guard
+      - run: dotnet tool install --global wix --version 7.0.1
+      - run: |
+          mkdir alloy/installer
+          cp products/tonal-alloy.toml alloy/installer/product.toml
+          target/release/freshen-pack.exe alloy/installer/product.toml packages
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tonal-Alloy-installer
+          path: packages/*.msi
+
+  reaper:
+    needs: package
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Tonal-Alloy-installer
+          path: packages
+      - run: Invoke-WebRequest https://www.reaper.fm/files/7.x/reaper786_x64-install.exe -OutFile reaper-install.exe
+      - run: pwsh tests/reaper.ps1 packages (Resolve-Path reaper-install.exe).Path
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-reaper
+          path: logs
