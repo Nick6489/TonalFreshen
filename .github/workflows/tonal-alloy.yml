@@ -2,13 +2,24 @@ name: Tonal Alloy
 
 on:
   push:
+    paths-ignore: ["**.md"]
   workflow_dispatch:
+    inputs:
+      package_run:
+        description: Test the installer that this run has built, instead of building it again
 
 permissions:
   contents: read
+  actions: read
+
+# a newer push makes the older run pointless
+concurrency:
+  group: tonal-alloy-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   package:
+    if: ${{ !inputs.package_run }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -41,6 +52,7 @@ jobs:
 
   reaper:
     needs: package
+    if: ${{ !cancelled() && (needs.package.result == 'success' || inputs.package_run) }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -48,6 +60,8 @@ jobs:
         with:
           pattern: "{Tonal-Alloy-installer,fake-compiler}"
           merge-multiple: true
+          run-id: ${{ inputs.package_run || github.run_id }}
+          github-token: ${{ github.token }}
           path: packages
       - run: Invoke-WebRequest https://www.reaper.fm/files/7.x/reaper786_x64-install.exe -OutFile reaper-install.exe
       - run: pwsh tests/reaper.ps1 packages (Resolve-Path reaper-install.exe).Path

@@ -4,6 +4,7 @@
 # Usage: reaper.ps1 <folder with the package> <installer of REAPER>
 param([string]$packages, [string]$reaper_installer)
 . "$PSScriptRoot\common.ps1"
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type @'
 using System;
 using System.Collections.Generic;
@@ -60,8 +61,31 @@ function Start-Reaper([string]$step, [string]$formats) {
     $config = New-Item -ItemType Directory -Force "$env:TEMP\reaper-$step"
     Set-Content "$config\reaper.ini" "[REAPER]`nverchk=0`nsplash=0"
     $p = Start-Process $reaper -ArgumentList '-newinst', '-nosplash', '-cfgfile', "$config\reaper.ini", "`"$PSScriptRoot\reaper.lua`"" -PassThru
-    $end = (Get-Date).AddSeconds(120)
-    while (-not ((Test-Path $env:FRESHEN_RESULT) -and (Get-Content $env:FRESHEN_RESULT -Raw) -match 'done') -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 300 }
+    $end = (Get-Date).AddSeconds(60)
+    $answered = @{}
+    while (-not ((Test-Path $env:FRESHEN_RESULT) -and (Get-Content $env:FRESHEN_RESULT -Raw) -match 'done')) {
+        # REAPER asks for an audio device when it starts for the first time
+        foreach ($window in [Windows]::Of($p.Id)) {
+            if ($window.Value.Replace('&', '') -eq 'No' -and -not $answered[$window.Key]) {
+                Write-Host '  a question of REAPER is answered with No'
+                $answered[$window.Key] = $true
+                [void][Windows]::PostMessageW($window.Key, 0xF5, 0, 0)
+            }
+        }
+        if ($p.HasExited -or (Get-Date) -gt $end) {
+            Write-Host "  REAPER did not run the script. Ended: $($p.HasExited). Its windows:"
+            [Windows]::Of($p.Id) | Where-Object Value | Select-Object -First 60 | ForEach-Object { Write-Host "    $($_.Value)" }
+            $size = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $picture = [Drawing.Bitmap]::new($size.Width, $size.Height)
+            [Drawing.Graphics]::FromImage($picture).CopyFromScreen(0, 0, 0, 0, $picture.Size)
+            $picture.Save("$logs\reaper-$step.png")
+            if (-not $p.HasExited) { Stop-Own $p }
+            # everything that follows would fail in the same way
+            Check 'REAPER runs the script' $false
+            Complete-Tests
+        }
+        Start-Sleep -Milliseconds 200
+    }
     $script:result = if (Test-Path $env:FRESHEN_RESULT) { Get-Content $env:FRESHEN_RESULT -Raw } else { 'no result' }
     Write-Host "  $($script:result.Trim() -replace "`r?`n", '; ')"
     $p
