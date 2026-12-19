@@ -85,8 +85,6 @@ function Show-Controls($window) {
 function Get-Focus { [Windows.Automation.AutomationElement]::FocusedElement.Current }
 function Send([string]$keys) { Write-Host "  keys: $keys"; [Windows.Forms.SendKeys]::SendWait($keys) }
 
-Install-FakeJaws "$packages\fake_scompile.exe"
-
 Section 'Starting NVDA'
 $portable = "$env:TEMP\nvda"
 Start-Process $nvda_installer -ArgumentList '--create-portable-silent', "--portable-path=$portable", '--minimal' -Wait
@@ -111,6 +109,23 @@ while (-not (Test-Path $nvda_log) -or (Read-Log) -notmatch 'NVDA initialized') {
 [void](Get-Speech)
 
 try {
+    Section 'The first dialog without JAWS'
+    $installer = Start-Process msiexec -ArgumentList '/i', "`"$old`"" -PassThru
+    [void](Wait-Window "$name 1.0.0 Setup")
+    $said = Get-Speech
+    Check 'the focus is on Install' ($said -match '(?m)^Install button')
+    Check 'nothing about JAWS' ($said -notmatch 'JAWS')
+    Send '{TAB}'
+    Check 'next is Cancel' ((Get-Speech) -match '(?m)^Cancel.*button')
+    Send '{TAB}'
+    Check 'Tab goes round' ((Get-Speech) -match '(?m)^Install button')
+    Send '{ESC}'
+    [void](Wait-Window "$name Setup: cancelled")
+    Send '{ENTER}'
+    $installer.WaitForExit(30000) | Out-Null
+    [void](Get-Speech)
+    Install-FakeJaws "$packages\fake_scompile.exe"
+
     Section 'Installation'
     $installer = Start-Process msiexec -ArgumentList '/i', "`"$old`"", '/l*v', "`"$logs\window-install.log`"" -PassThru
     $window = Wait-Window "$name 1.0.0 Setup"
@@ -119,11 +134,9 @@ try {
     Show-Controls $window
     Check 'the title is spoken' ($said -match "$name 1.0.0 Setup")
     Check 'the explanation is spoken' ($said -match 'for all users of this computer')
-    Check 'the focus is on the folder, and its name is spoken' ($said -match 'Folder for the programs')
-    Send '{TAB}'
-    $said = Get-Speech
-    Check 'next is the check box for JAWS' ($said -match 'Install JAWS scripts for me' -and $said -match 'check box')
-    Check 'it is on' ($said -match '(?<!not )checked')
+    Check 'the folder is spoken' ($said -match 'go to C:.*Freshen Demo')
+    Check 'the focus is on the check box for JAWS' ($said -match 'Install JAWS scripts for me' -and $said -match 'check box')
+    Check 'it is on' ($said -match 'check box.* checked' -and $said -notmatch 'not checked')
     Send ' '
     Check 'Space switches it off' ((Get-Speech) -match 'not checked')
     Send '%j'
@@ -133,7 +146,7 @@ try {
     Send '{TAB}'
     Check 'next is Cancel' ((Get-Speech) -match 'Cancel.*button')
     Send '{TAB}'
-    Check 'Tab goes round' ((Get-Speech) -match 'Folder for the programs')
+    Check 'Tab goes round' ((Get-Speech) -match 'Install JAWS scripts for me')
     Send '%i'
     $window = Wait-Window "$name Setup: finished"
     $said = Get-Speech
@@ -225,6 +238,7 @@ try {
     [void](Wait-Window "$name Setup: finished")
     $said = Get-Speech
     Save-Picture 'removed'
+    Check 'the result is spoken' ($said -match 'It is uninstalled')
     Check 'the end is spoken' ($said -match 'Setup: finished')
     Send '{ENTER}'
     $installer.WaitForExit(30000) | Out-Null

@@ -214,6 +214,12 @@ pub extern "system" fn FreshenDetect(handle: MSIHANDLE) -> u32 {
 #[unsafe(no_mangle)]
 pub extern "system" fn FreshenResult(handle: MSIHANDLE) -> u32 {
     run(handle, |session| {
+        if session.get("REMOVE").eq_ignore_ascii_case("ALL") {
+            let text =
+                "It is uninstalled. Presets and scripts that you have changed are still there.";
+            session.set("FRESHEN_RESULT", text);
+            return ERROR_SUCCESS;
+        }
         let result = RegKey::predef(HKEY_CURRENT_USER)
             .open_subkey(user_key(session))
             .and_then(|key| key.get_value::<String, _>("LastResult"));
