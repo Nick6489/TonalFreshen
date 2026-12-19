@@ -27,6 +27,10 @@ The MSI is for the whole computer, but scripts and presets belong to a user. `cr
 
 It records each file and its hash in `HKEY_CURRENT_USER\Software\Tonal Freshen\<product>`. A file that no longer has this hash belongs to the user, and is neither replaced nor removed.
 
+## Where presets go
+
+REAPER 7.86 reads VST3 presets from the Documents folder of the user, and also from `C:\ProgramData\VST3 Presets\<vendor>\<product>`, which is for all users. It does not read such a folder in the public documents, below Program Files or Common Files, or beside REAPER. `tests/reaper.ps1` measures this. Only REAPER was tested, so the presets go to the Documents folder of each user.
+
 ## JAWS
 
 - An uninstalled JAWS leaves registry keys and folders behind. Only a version whose folder has `scompile.exe` counts.
