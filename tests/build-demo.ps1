@@ -28,6 +28,25 @@ foreach ($version in '1.0.0', '1.1.0') {
     }
     & "$release\freshen-pack.exe" $dist $output
     if ($LASTEXITCODE) { throw "The package $version could not be built" }
+
+    # each shortcut has to open its own program, and not the folder
+    $installer = New-Object -ComObject WindowsInstaller.Installer
+    $database = $installer.OpenDatabase((Resolve-Path "$output\Freshen-Demo-$version-x64.msi").Path, 0)
+    $view = $database.OpenView('SELECT `Shortcut`.`Name`, `Shortcut`.`Target`, `File`.`File`, `File`.`FileName` FROM `Shortcut`, `File` WHERE `Shortcut`.`Component_` = `File`.`Component_`')
+    $view.Execute()
+    $count = 0
+    while ($row = $view.Fetch()) {
+        # names are "short|long"
+        $shortcut, $file = $row.StringData(1).Split('|')[-1], $row.StringData(4).Split('|')[-1]
+        if ($row.StringData(2) -ne "[#$($row.StringData(3))]" -or $file -ne "$shortcut.exe") {
+            throw "The shortcut $shortcut opens $($row.StringData(2)), and not $shortcut.exe"
+        }
+        $count++
+    }
+    $view.Close()
+    foreach ($object in $view, $database, $installer) { [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($object) }
+    if ($count -ne 2) { throw "The package $version has $count shortcuts, and not 2" }
+    Write-Host "The shortcuts of $version open their programs"
 }
 
 # an editor of another version must be refused

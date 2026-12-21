@@ -60,6 +60,12 @@ function Get-Installed([string]$name) {
         Where-Object DisplayName -eq $name)
 }
 
+# What a name in the start menu opens.
+function Get-Target([string]$name) {
+    $link = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\$name.lnk"
+    if (Test-Path $link) { (New-Object -ComObject WScript.Shell).CreateShortcut($link).TargetPath }
+}
+
 # JAWS is not on these machines. This puts its registry keys and folders there, and a compiler that is
 # as strict as the real one. 2097 is a leftover of an uninstalled version, and 2098 was never started.
 function Install-FakeJaws([string]$compiler) {

@@ -48,6 +48,9 @@ $version = (Get-Installed $name).DisplayVersion
 foreach ($file in $vst3, $clap, $editor) {
     Check "$(Split-Path $file -Leaf) is version $version" ((Test-Path $file) -and (Get-Item $file).VersionInfo.ProductVersion -eq $version)
 }
+foreach ($each in "$name Editor", "$name User Setup") {
+    Check "the shortcut $each opens $(Get-Target $each)" ((Get-Target $each) -eq "$env:ProgramFiles\$name\$each.exe")
+}
 Check 'the script is compiled' (Test-Path "$env:APPDATA\Freedom Scientific\JAWS\2099\Settings\enu\$name Editor.jsb")
 $presets = @(Get-ChildItem $user -Filter *.vstpreset -ErrorAction Ignore)
 Check "presets: $($presets.Count)" ($presets.Count -eq 10)

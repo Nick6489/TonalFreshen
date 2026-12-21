@@ -40,7 +40,9 @@ Check 'succeeds' ((Invoke-Msi 'fresh' '/i', "`"$old`"") -eq 0)
 Check 'plugins and editor are there' ((Get-Hashes) -notmatch 'missing')
 Check 'the registry names the folder' ((Get-ItemProperty $key).InstallFolder.TrimEnd('\') -eq $program)
 Check 'listed as 1.0.0' ((Get-Version) -eq '1.0.0')
-Check 'shortcuts' ((Test-Path $shortcut) -and (Test-Path $shortcut.Replace('User Setup', 'Editor')))
+foreach ($each in "$name Editor", "$name User Setup") {
+    Check "the shortcut $each opens $(Get-Target $each)" ((Get-Target $each) -eq "$program\$each.exe")
+}
 Check 'presets' ((Test-Path "$presets\One.vstpreset") -and (Test-Path "$presets\Two.vstpreset"))
 Check 'script is compiled, without administrator rights' ((Test-Path $script) -and (Test-Path $compiled))
 if (Test-Path $script) {
@@ -129,6 +131,7 @@ Section 'Another folder, and no scripts'
 $folder = 'C:\Own Folder\Demo'
 Check 'succeeds' ((Invoke-Msi 'options' '/i', "`"$old`"", "INSTALLFOLDER=`"$folder`"", 'JAWSSCRIPTS=0') -eq 0)
 Check 'the program is there' (Test-Path "$folder\$name Editor.exe")
+Check 'the shortcuts follow' ((Get-Target "$name Editor") -eq "$folder\$name Editor.exe" -and (Get-Target "$name User Setup") -eq "$folder\$name User Setup.exe")
 Check 'no scripts' (-not (Test-Path $script) -and -not (Test-Path $compiled))
 Check 'the upgrade succeeds' ((Invoke-Msi 'options-upgrade' '/i', "`"$new`"") -eq 0)
 Check 'it keeps the folder' ((Test-Path "$folder\$name Editor.exe") -and -not (Test-Path $program))

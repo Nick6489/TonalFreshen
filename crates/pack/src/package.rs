@@ -42,7 +42,7 @@ struct Files {
 
 impl Files {
     /// `folder` is the identifier of a directory, and `path` what is below it. `more` goes into the
-    /// component.
+    /// file, because a shortcut opens what it is written in: in the component, that is only the folder.
     fn add(&mut self, folder: &str, path: &str, source: &Path, more: &str) -> Result<(), String> {
         self.count += 1;
         let (below, name) = path.rsplit_once('\\').unwrap_or(("", path));
@@ -53,7 +53,7 @@ impl Files {
         };
         self.components.push_str(&format!(
             "      <Component Id=\"File{n}\" Directory=\"{folder}\"{below}>\n        \
-             <File Id=\"File{n}\" Source=\"{}\" Name=\"{}\" KeyPath=\"yes\" />\n{more}      \
+             <File Id=\"File{n}\" Source=\"{}\" Name=\"{}\" KeyPath=\"yes\">\n{more}        </File>\n      \
              </Component>\n",
             xml(&source.display().to_string()),
             xml(name),
@@ -79,7 +79,7 @@ impl Files {
 /// A name in the start menu.
 fn shortcut(id: &str, name: &str, description: &str) -> String {
     format!(
-        "        <Shortcut Id=\"{id}\" Directory=\"ProgramMenuFolder\" Name=\"{}\" \
+        "          <Shortcut Id=\"{id}\" Directory=\"ProgramMenuFolder\" Name=\"{}\" \
          Description=\"{}\" WorkingDirectory=\"INSTALLFOLDER\" />\n",
         xml(name),
         xml(description)
